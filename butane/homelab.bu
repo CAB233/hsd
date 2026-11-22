@@ -115,8 +115,11 @@ storage:
           [updates]
           strategy = "periodic"
 
+          [updates.periodic]
+          time_zone = "localtime"
+
           [[updates.periodic.window]]
-          days = [ "Thu" ]
+          days = [ "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" ]
           start_time = "04:00"
           length_minutes = 60
 
