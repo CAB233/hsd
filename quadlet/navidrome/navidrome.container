@@ -2,8 +2,10 @@
 ContainerName=navidrome
 Image=ghcr.io/navidrome/navidrome:0.64.2
 AutoUpdate=registry
+
+ReadOnly=true
 NoNewPrivileges=true
-SecurityLabelDisable=true
+DropCapability=all
 
 Environment=ND_MUSICFOLDER=/music
 Environment=ND_DATAFOLDER=/data
@@ -13,6 +15,8 @@ Environment=ND_DEFAULTLANGUAGE=zh-Hans
 
 Volume=%h/music:/music:z,ro
 Volume=navidrome_data.volume:/data:Z
+Tmpfs=/tmp:rw,noexec,nosuid,nodev,size=512M,mode=1777
+Tmpfs=/run:rw,noexec,nosuid,nodev,size=16M,mode=1777
 
 Network=caddy.network
 
