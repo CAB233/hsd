@@ -1,18 +1,31 @@
+[Unit]
+After=podman-user-wait-network-online.service
+Wants=podman-user-wait-network-online.service
+
 [Container]
 ContainerName=syncthing
 Image=docker.io/syncthing/syncthing:2.1
 AutoUpdate=registry
+UserNS=keep-id
+
+ReadOnly=true
+NoNewPrivileges=true
+DropCapability=all
+AddCapability=CAP_CHOWN
+AddCapability=CAP_FOWNER
+AddCapability=CAP_SETGID
+AddCapability=CAP_SETUID
 
 Volume=%h/music:/music:z
-Volume=%h/syncthing_config.volume:/var/syncthing/config:Z
-
-Environment=PUID=0 PGID=0
+Volume=syncthing_config.volume:/var/syncthing/config:Z
+Tmpfs=/tmp:rw,noexec,nosuid,nodev,size=512M,mode=1777
+Tmpfs=/run:rw,noexec,nosuid,nodev,size=16M,mode=1777
 
 Network=host
 
 [Service]
 Restart=on-failure
-RestartSec=10min
+RestartSec=15s
 
 [Install]
 WantedBy=default.target
