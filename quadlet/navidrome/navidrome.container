@@ -15,8 +15,8 @@ Environment=ND_DEFAULTLANGUAGE=zh-Hans
 
 Volume=%h/music:/music:z,ro
 Volume=navidrome_data.volume:/data:Z
-Tmpfs=/tmp:rw,noexec,nosuid,nodev,size=512M,mode=1777
-Tmpfs=/run:rw,noexec,nosuid,nodev,size=16M,mode=1777
+Tmpfs=/tmp,size=512M,mode=1777
+Tmpfs=/run,size=16M,mode=1777
 
 Network=caddy.network
 

@@ -18,8 +18,8 @@ AddCapability=CAP_SETUID
 
 Volume=%h/music:/music:z
 Volume=syncthing_config.volume:/var/syncthing/config:Z
-Tmpfs=/tmp:rw,noexec,nosuid,nodev,size=512M,mode=1777
-Tmpfs=/run:rw,noexec,nosuid,nodev,size=16M,mode=1777
+Tmpfs=/tmp,size=512M,mode=1777
+Tmpfs=/run,size=16M,mode=1777
 
 Network=host
 
