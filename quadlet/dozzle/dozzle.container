@@ -6,14 +6,18 @@ Requires=podman.socket
 ContainerName=dozzle
 Image=docker.io/amir20/dozzle:latest
 AutoUpdate=registry
-NoNewPrivileges=true
+
 ReadOnly=true
+NoNewPrivileges=true
+DropCapability=all
 # Fix "Could not connect to any Docker Engine"
 SecurityLabelDisable=true
 
 Environment=DOZZLE_NO_ANALYTICS=true
 
 Volume=%t/podman/podman.sock:/var/run/docker.sock:z,ro
+Tmpfs=/tmp:rw,noexec,nosuid,nodev,size=512M,mode=1777
+Tmpfs=/run:rw,noexec,nosuid,nodev,size=16M,mode=1777
 
 Network=caddy.network
 
