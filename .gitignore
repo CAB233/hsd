@@ -1,2 +1,5 @@
 *.ign
 *.iso
+*.env
+/home/dot_config/containers/**/config/*
+/home/key.txt

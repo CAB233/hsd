@@ -1,0 +1,32 @@
+[Unit]
+Requires=immich-valkey.service immich-postgres.service
+After=immich-valkey.service immich-postgres.service
+AssertPathExists=%h/.config/containers/systemd/immich/immich.env
+
+[Container]
+ContainerName=immich-server
+Image=ghcr.io/immich-app/immich-server:v3
+AutoUpdate=registry
+
+ReadOnly=true
+NoNewPrivileges=true
+DropCapability=all
+
+Environment=DB_HOSTNAME=immich-postgres
+Environment=DB_USERNAME=postgres
+Environment=DB_DATABASE_NAME=immich
+Environment=REDIS_HOSTNAME=immich-valkey
+EnvironmentFile=%h/.config/containers/systemd/immich/immich.env
+
+Volume=immich_server.volume:/data:Z
+Volume=/etc/localtime:/etc/localtime:ro
+Tmpfs=/tmp,size=1G,mode=1777
+Tmpfs=/run,size=128M,mode=1777
+
+Network=caddy.network
+Network=immich.network
+Pod=immich.pod
+
+[Service]
+Restart=on-failure
+RestartSec=15s

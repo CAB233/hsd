@@ -1,8 +1,8 @@
 [Unit]
 After=podman-user-wait-network-online.service
 Wants=podman-user-wait-network-online.service
-AssertPathIsDirectory=%h/data/certbot/config
-AssertPathExists=%h/data/certbot/config/cloudflare.ini
+AssertPathIsDirectory=%h/.config/containers/systemd/certbot/config
+AssertPathExists=%h/.config/containers/systemd/certbot/config/cloudflare.ini
 
 [Container]
 ContainerName=certbot-issue
@@ -18,7 +18,7 @@ Exec=certonly \
     --domains "*.home.zuoye.win" \
     --force-renewal
 
-Volume=%h/data/certbot/config/cloudflare.ini:/etc/cloudflare.ini:Z
+Volume=%h/.config/containers/systemd/certbot/config/cloudflare.ini:/etc/cloudflare.ini:Z
 Volume=certbot_cert.volume:/etc/letsencrypt:z
 
 [Service]
