@@ -1,6 +1,6 @@
 [Unit]
-AssertPathIsDirectory=%h/data/caddy/config
-AssertPathExists=%h/data/caddy/config/Caddyfile
+AssertPathIsDirectory=%h/.config/containers/systemd/caddy/config
+AssertPathExists=%h/.config/containers/systemd/caddy/config/Caddyfile
 After=caddy.socket
 Requires=caddy.socket
 
@@ -17,7 +17,7 @@ ReadOnly=true
 # https://github.com/eriksjolund/podman-caddy-socket-activation/issues/39
 SecurityLabelDisable=true
 
-Volume=%h/data/caddy/config:/etc/caddy:Z
+Volume=%h/.config/containers/systemd/caddy/config:/etc/caddy:Z
 Volume=caddy_config.volume:/config:Z
 Volume=caddy_data.volume:/data:Z
 Volume=certbot_cert.volume:/etc/letsencrypt:z,ro

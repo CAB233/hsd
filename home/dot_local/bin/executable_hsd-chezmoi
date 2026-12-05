@@ -1,0 +1,342 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/hsd-chezmoi"
+CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/hsd-chezmoi"
+DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/hsd-chezmoi"
+CONFIG_FILE="${CONFIG_DIR}/chezmoi.toml"
+STATE_FILE="${CONFIG_DIR}/chezmoistate.boltdb"
+KEY_FILE="${CONFIG_DIR}/key.txt"
+
+BASE_ARGS=(
+  --config "$CONFIG_FILE"
+  --persistent-state "$STATE_FILE"
+  --cache "$CACHE_DIR"
+)
+
+find_repo_root() {
+  if [[ -f "$CONFIG_FILE" ]]; then
+    local configured
+    configured=$(sed -nE 's/^[[:space:]]*sourceDir[[:space:]]*=[[:space:]]*"([^"]+)"/\1/p' "$CONFIG_FILE" | head -n 1 || true)
+    if [[ -n "$configured" && -d "$configured" ]]; then
+      printf '%s\n' "$configured"
+      return 0
+    fi
+  fi
+
+  local script_dir candidate
+  script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+  candidate=$(cd -- "$script_dir/../../.." 2>/dev/null && pwd || true)
+  if [[ -n "$candidate" && -f "$candidate/.chezmoiroot" ]]; then
+    printf '%s\n' "$candidate"
+    return 0
+  fi
+
+  if [[ -f "$PWD/.chezmoiroot" ]]; then
+    printf '%s\n' "$PWD"
+    return 0
+  fi
+
+  if [[ -f "$DATA_DIR/.chezmoiroot" ]]; then
+    printf '%s\n' "$DATA_DIR"
+    return 0
+  fi
+
+  return 1
+}
+
+run_chezmoi_no_config() {
+  chezmoi \
+    --config /dev/null \
+    --config-format toml \
+    --persistent-state "$STATE_FILE" \
+    --cache "$CACHE_DIR" \
+    "$@"
+}
+
+cmd_help_hsd() {
+  cat <<'EOF'
+hsd-chezmoi - Isolated chezmoi wrapper for hsd Quadlet & systemd management
+
+Isolated paths (never touches default ~/.config/chezmoi or ~/.local/share/chezmoi):
+  Config:  ${XDG_CONFIG_HOME:-~/.config}/hsd-chezmoi/chezmoi.toml
+  State:   ${XDG_CONFIG_HOME:-~/.config}/hsd-chezmoi/chezmoistate.boltdb
+  Key:     ${XDG_CONFIG_HOME:-~/.config}/hsd-chezmoi/key.txt
+  Cache:   ${XDG_CACHE_HOME:-~/.cache}/hsd-chezmoi
+  Source:  ${XDG_DATA_HOME:-~/.local/share}/hsd-chezmoi (or local git clone)
+
+Helper subcommands:
+  init-key [--force]                     Generate age key, passphrase-encrypt to key.txt.age, and update recipient
+  decrypt-key                            Decrypt key.txt.age into ~/.config/hsd-chezmoi/key.txt
+  import-env <service> <file>            Encrypt <file> into <service>/encrypted_private_<name>.age
+  import-config [--encrypt] <svc> <file> Import <file> into <service>/config/ (optionally encrypted)
+  import-local-secrets                   Encrypt .local-secrets/*.env into their Quadlet service dirs
+  help-hsd                               Show this help
+
+All other subcommands (init, diff, apply, edit, add, status, update, ...) are forwarded to chezmoi.
+EOF
+}
+
+cmd_init_key() {
+  local force=0
+  if [[ "${1:-}" == "--force" ]]; then
+    force=1
+  fi
+
+  local repo_root
+  repo_root=$(find_repo_root) || {
+    echo "Error: cannot locate hsd repository root. Run from the repo or initialize first." >&2
+    exit 1
+  }
+
+  local encrypted_key="$repo_root/key.txt.age"
+  local config_tmpl="$repo_root/home/.chezmoi.toml.tmpl"
+
+  if [[ -f "$KEY_FILE" && "$force" -ne 1 ]]; then
+    echo "Error: $KEY_FILE already exists. Pass --force to overwrite." >&2
+    exit 1
+  fi
+  if [[ -f "$encrypted_key" && "$force" -ne 1 ]]; then
+    echo "Error: $encrypted_key already exists. Pass --force to overwrite." >&2
+    exit 1
+  fi
+
+  mkdir -p "$CONFIG_DIR" "$CACHE_DIR"
+  chmod 700 "$CONFIG_DIR"
+
+  rm -f "$KEY_FILE"
+  run_chezmoi_no_config age-keygen -o "$KEY_FILE"
+  chmod 600 "$KEY_FILE"
+
+  local recipient
+  recipient=$(run_chezmoi_no_config age-keygen -y "$KEY_FILE")
+
+  echo "Encrypting $KEY_FILE with a passphrase into $encrypted_key ..."
+  run_chezmoi_no_config age encrypt --passphrase --output "$encrypted_key" "$KEY_FILE"
+
+  sed -i -E "s|^(\{\{- \\\$ageRecipient := \")[^\"]+(\"\s*-\}\})|\1${recipient}\2|" "$config_tmpl"
+
+  echo "Updated age recipient in $config_tmpl:"
+  echo "  $recipient"
+  echo "Encrypted private key saved to:"
+  echo "  $encrypted_key"
+
+  if [[ -f "$CONFIG_FILE" ]]; then
+    echo "Refreshing $CONFIG_FILE ..."
+    chezmoi "${BASE_ARGS[@]}" --source "$repo_root" init
+  else
+    echo "Next step: run 'hsd-chezmoi init' to generate $CONFIG_FILE"
+  fi
+}
+
+cmd_decrypt_key() {
+  local repo_root
+  repo_root=$(find_repo_root) || {
+    echo "Error: cannot locate hsd repository root." >&2
+    exit 1
+  }
+
+  local encrypted_key="$repo_root/key.txt.age"
+  if [[ ! -f "$encrypted_key" ]]; then
+    echo "Error: $encrypted_key not found. Run 'hsd-chezmoi init-key' first." >&2
+    exit 1
+  fi
+
+  mkdir -p "$CONFIG_DIR"
+  chmod 700 "$CONFIG_DIR"
+  run_chezmoi_no_config age decrypt --passphrase --output "$KEY_FILE" "$encrypted_key"
+  chmod 600 "$KEY_FILE"
+  echo "Decrypted age private key to $KEY_FILE"
+}
+
+ensure_encryption_ready() {
+  if [[ ! -f "$CONFIG_FILE" ]] || ! grep -q '^encryption = "age"' "$CONFIG_FILE"; then
+    echo "Error: age encryption is not configured in $CONFIG_FILE." >&2
+    echo "Run 'hsd-chezmoi init-key' (or 'hsd-chezmoi init' after setting recipient) first." >&2
+    exit 1
+  fi
+}
+
+cmd_import_env() {
+  if [[ $# -ne 2 ]]; then
+    echo "Usage: hsd-chezmoi import-env <service> <local-env-file>" >&2
+    exit 1
+  fi
+  local service="$1"
+  local src_file="$2"
+
+  if [[ ! -f "$src_file" ]]; then
+    echo "Error: file not found: $src_file" >&2
+    exit 1
+  fi
+  ensure_encryption_ready
+
+  local repo_root
+  repo_root=$(find_repo_root)
+  local svc_dir="$repo_root/home/dot_config/containers/exact_systemd/exact_${service}"
+  if [[ ! -d "$svc_dir" ]]; then
+    echo "Error: Quadlet service directory not found: $svc_dir" >&2
+    exit 1
+  fi
+
+  local base_name dest_file
+  base_name=$(basename -- "$src_file")
+  dest_file="$svc_dir/encrypted_private_${base_name}.age"
+
+  chezmoi "${BASE_ARGS[@]}" encrypt "$src_file" > "$dest_file"
+  echo "Encrypted env imported to: $dest_file"
+}
+
+cmd_import_config() {
+  local encrypt=0
+  if [[ "${1:-}" == "--encrypt" ]]; then
+    encrypt=1
+    shift
+  fi
+  if [[ $# -ne 2 ]]; then
+    echo "Usage: hsd-chezmoi import-config [--encrypt] <service> <local-config-file>" >&2
+    exit 1
+  fi
+  local service="$1"
+  local src_file="$2"
+
+  if [[ ! -f "$src_file" ]]; then
+    echo "Error: file not found: $src_file" >&2
+    exit 1
+  fi
+
+  local repo_root
+  repo_root=$(find_repo_root)
+  local cfg_dir="$repo_root/home/dot_config/containers/exact_systemd/exact_${service}/exact_config"
+  mkdir -p "$cfg_dir"
+
+  local base_name dest_file
+  base_name=$(basename -- "$src_file")
+
+  if [[ "$encrypt" -eq 1 ]]; then
+    ensure_encryption_ready
+    dest_file="$cfg_dir/encrypted_private_${base_name}.age"
+    chezmoi "${BASE_ARGS[@]}" encrypt "$src_file" > "$dest_file"
+    echo "Encrypted config imported to: $dest_file"
+  else
+    dest_file="$cfg_dir/$base_name"
+    cp "$src_file" "$dest_file"
+    echo "Config imported to: $dest_file"
+  fi
+}
+
+cmd_import_local_secrets() {
+  ensure_encryption_ready
+  local repo_root
+  repo_root=$(find_repo_root)
+  local local_dir="$repo_root/.local-secrets"
+
+  if [[ ! -d "$local_dir" ]]; then
+    echo "Error: $local_dir not found." >&2
+    exit 1
+  fi
+
+  local found=0
+  local f svc
+  for f in "$local_dir"/*.env; do
+    [[ -e "$f" ]] || continue
+    found=1
+    svc=$(basename -- "$f" .env)
+    cmd_import_env "$svc" "$f"
+  done
+
+  if [[ "$found" -eq 0 ]]; then
+    echo "No *.env files found in $local_dir" >&2
+    exit 1
+  fi
+
+  echo "All local secrets encrypted. You can now securely remove $local_dir:"
+  echo "  rm -rf '$local_dir'"
+}
+
+cmd_init() {
+  mkdir -p "$CONFIG_DIR" "$CACHE_DIR"
+
+  local has_source=0
+  local has_positional=0
+  local skip_next=0
+  local arg
+  for arg in "$@"; do
+    if [[ "$skip_next" -eq 1 ]]; then
+      skip_next=0
+      continue
+    fi
+    case "$arg" in
+      -S|--source)
+        has_source=1
+        skip_next=1
+        ;;
+      --source=*)
+        has_source=1
+        ;;
+      --branch|-C|--config-path|-d|--depth|-x|--exclude|-i|--include|--promptBool|--promptChoice|--promptInt|--promptMultichoice|--promptString|--revision|--tag|--color|-c|--config|--config-format|-D|--destination|--persistent-state|--cache|-W|--working-tree|--override-data|--override-data-file|--age-recipient|--age-recipient-file|--mode|-o|--output|-R|--refresh-externals|--use-builtin-age|--use-builtin-git)
+        skip_next=1
+        ;;
+      -*)
+        ;;
+      *)
+        has_positional=1
+        ;;
+    esac
+  done
+
+  local init_args=("${BASE_ARGS[@]}")
+  if [[ "$has_source" -eq 0 ]]; then
+    if [[ "$has_positional" -eq 1 ]]; then
+      init_args+=(--source "$DATA_DIR")
+    else
+      local repo_root
+      if repo_root=$(find_repo_root); then
+        init_args+=(--source "$repo_root")
+      else
+        init_args+=(--source "$DATA_DIR")
+      fi
+    fi
+  fi
+
+  exec chezmoi "${init_args[@]}" init "$@"
+}
+
+if [[ $# -eq 0 ]]; then
+  cmd_help_hsd
+  exit 0
+fi
+
+case "$1" in
+  help-hsd)
+    cmd_help_hsd
+    ;;
+  init-key)
+    shift
+    cmd_init_key "$@"
+    ;;
+  decrypt-key)
+    shift
+    cmd_decrypt_key "$@"
+    ;;
+  import-env)
+    shift
+    cmd_import_env "$@"
+    ;;
+  import-config)
+    shift
+    cmd_import_config "$@"
+    ;;
+  import-local-secrets)
+    shift
+    cmd_import_local_secrets "$@"
+    ;;
+  init)
+    shift
+    cmd_init "$@"
+    ;;
+  *)
+    mkdir -p "$CONFIG_DIR" "$CACHE_DIR"
+    exec chezmoi "${BASE_ARGS[@]}" "$@"
+    ;;
+esac
