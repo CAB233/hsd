@@ -1,0 +1,11 @@
+#!/usr/bin/env sh
+set -eu
+
+CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/hsd-chezmoi"
+CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/hsd-chezmoi"
+
+chezmoi \
+  --config "${CONFIG_DIR}/chezmoi.toml" \
+  --persistent-state "${CONFIG_DIR}/chezmoistate.boltdb" \
+  --cache "${CACHE_DIR}" \
+  "$@"
