@@ -1,0 +1,7 @@
+{
+  "name": "hsd (Fedora + chezmoi + Quadlet)",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": "."
+  }
+}
