@@ -6,7 +6,7 @@ AssertPathExists=%h/.config/containers/systemd/certbot/config/cloudflare.ini
 
 [Container]
 ContainerName=certbot-renew
-Image=docker.io/certbot/dns-cloudflare:v5.8.0
+Image=docker.io/certbot/dns-cloudflare:v5.11.0
 NoNewPrivileges=true
 Exec=renew
 
