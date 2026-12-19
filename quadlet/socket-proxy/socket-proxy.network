@@ -1,0 +1,4 @@
+[Network]
+NetworkName=socket-proxy
+Options=isolate=strict
+Internal=true
