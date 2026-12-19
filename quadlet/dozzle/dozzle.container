@@ -1,6 +1,6 @@
 [Unit]
-After=podman.socket
-Requires=podman.socket
+After=socket-proxy.service
+Requires=socket-proxy.service
 
 [Container]
 ContainerName=dozzle
@@ -10,16 +10,15 @@ AutoUpdate=registry
 ReadOnly=true
 NoNewPrivileges=true
 DropCapability=all
-# Fix "Could not connect to any Docker Engine"
-SecurityLabelDisable=true
 
 Environment=DOZZLE_NO_ANALYTICS=true
+Environment=DOZZLE_REMOTE_HOST=tcp://socket-proxy:2375
 
-Volume=%t/podman/podman.sock:/var/run/docker.sock:z,ro
 Tmpfs=/tmp,size=512M,mode=1777
 Tmpfs=/run,size=16M,mode=1777
 
 Network=caddy.network
+Network=socket-proxy.network
 
 [Service]
 Restart=on-failure
