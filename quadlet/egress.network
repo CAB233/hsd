@@ -1,0 +1,4 @@
+# 用于连接互联网
+[Network]
+NetworkName=egress
+Options=isolate=strict
