@@ -14,13 +14,14 @@ NoNewPrivileges=true
 DropCapability=ALL
 SecurityLabelDisable=true
 
-Environment=CONTAINERS=1
+Environment=POST=0
 Environment=PING=1
 Environment=VERSION=1
-Environment=IMAGES=1
-Environment=POST=0
+Environment=CONTAINERS=1
 Environment=EVENTS=1
 Environment=INFO=1
+Environment=IMAGES=1
+Environment=ALLOW_LOGS=1
 
 Volume=%t/podman/podman.sock:/var/run/docker.sock:ro
 Tmpfs=/run:rw,size=16M,mode=1777
