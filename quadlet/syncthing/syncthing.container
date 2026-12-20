@@ -18,8 +18,6 @@ AddCapability=CAP_SETUID
 
 Volume=%h/music:/music:z
 Volume=syncthing_config.volume:/var/syncthing/config:Z
-Tmpfs=/tmp,size=512M,mode=1777
-Tmpfs=/run,size=16M,mode=1777
 
 Network=egress.network
 Network=traefik.network
