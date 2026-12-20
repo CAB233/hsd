@@ -14,9 +14,6 @@ DropCapability=all
 Environment=DOZZLE_NO_ANALYTICS=true
 Environment=DOZZLE_REMOTE_HOST=tcp://socket-proxy:2375
 
-Tmpfs=/tmp,size=512M,mode=1777
-Tmpfs=/run,size=16M,mode=1777
-
 Network=traefik.network
 Network=socket-proxy.network
 
