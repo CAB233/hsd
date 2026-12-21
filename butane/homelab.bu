@@ -52,6 +52,11 @@ storage:
         name: runner
       group:
         name: runner
+    - path: /var/home/runner/.config/systemd/user/sockets.target.wants
+      user:
+        name: runner
+      group:
+        name: runner
     - path: /var/home/runner/.config/systemd/user/podman.service.d
       user:
         name: runner
@@ -62,11 +67,18 @@ storage:
     - path: /etc/localtime
       target: ../usr/share/zoneinfo/Asia/Shanghai
 
-    - path: /home/runner/.config/systemd/user/timers.target.wants/podman-auto-update.timer
+    - path: /var/home/runner/.config/systemd/user/timers.target.wants/podman-auto-update.timer
       target: /usr/lib/systemd/user/podman-auto-update.timer
-      group: 
+      user:
         name: runner
-      user: 
+      group:
+        name: runner
+
+    - path: /var/home/runner/.config/systemd/user/sockets.target.wants/podman.socket
+      target: /usr/lib/systemd/user/podman.socket
+      user:
+        name: runner
+      group:
         name: runner
 
   files:
