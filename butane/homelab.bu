@@ -153,6 +153,14 @@ storage:
           vm.watermark_scale_factor = 125
           vm.page-cluster = 0
 
+    # https://www.redhat.com/en/blog/tick-tock-container-time
+    - path: /etc/containers/containers.conf.d/10-timezone.conf
+      mode: 0644
+      contents:
+        inline: |
+          [containers]
+          tz = "local"
+
 systemd:
   units:
     - name: rpm-ostree-countme.timer
