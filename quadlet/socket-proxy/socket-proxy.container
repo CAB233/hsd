@@ -1,5 +1,5 @@
 [Unit]
-Wants=podman.socket
+Requires=podman.socket
 After=podman.socket
 
 [Container]
