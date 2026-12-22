@@ -12,7 +12,6 @@ passwd:
     - name: core
       uid: 1000
       primary_group: core
-      password_hash: $y$j9T$x4Wz61Y.lg6wYxZ23MP0.0$llMVT3JgSAFQb3qGpU7RLcPl8M0j/PXnSC8.SDUcyfC
       ssh_authorized_keys:
         - ecdsa-sha2-nistp384 AAAAE2VjZHNhLXNoYTItbmlzdHAzODQAAAAIbmlzdHAzODQAAABhBGD6lzovu6aINAviPeloBDwTiBs+NHD9jY991Ka4FSeVjm6YxE+i7uwyAqM+m+nRMdsFi3i+/8I7nKDxrUV4UaCWA51d12UzmSUokcH9p8GKkbNboifg1qMkSAAtGOm5ig==
 
@@ -178,6 +177,15 @@ systemd:
     - name: rpm-ostree-countme.timer
       enabled: false
       mask: true
+
+    - name: kmsconvt@tty1.service
+      dropins:
+        - name: autologin.conf
+          contents: |
+            [Service]
+            # Override Execstart in main unit
+            ExecStart=
+            ExecStart=/usr/bin/kmscon --vt=%I --no-switchvt --login -- /bin/login -p -f core
 
     - name: install-additional-software.service
       enabled: true
